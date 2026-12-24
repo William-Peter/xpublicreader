@@ -1,0 +1,4 @@
+interface:
+  display_name: "X Public Reader"
+  short_description: "Free X reading for Obsidian, with fewer model tokens"
+  default_prompt: "Use $xpublicreader to read the supplied public X link."

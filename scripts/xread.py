@@ -1,0 +1,321 @@
+"""Public X evidence helper. No account actions, no X API, stdlib only."""
+import argparse, hashlib, json, os, re, sys, tempfile, time
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlsplit, urlencode, parse_qsl, urlunsplit
+from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
+from urllib.error import HTTPError, URLError
+
+X_HOSTS = {"x.com","www.x.com","mobile.x.com","twitter.com","www.twitter.com","mobile.twitter.com"}
+MEDIA_HOSTS = {"pbs.twimg.com","video.twimg.com"}
+SECRET_NAMES = {"api_key","apikey","access_token","auth_token","authorization","password","session_token","credential","signature","sig","secret","token","key"}
+OEMBED = "https://publish.x.com/oembed"
+FXTWITTER = "https://api.fxtwitter.com"
+VERSION = "0.1.0"
+AGENTLENS = "https://agentlensapi.io/api/v1/fetch"
+EXA = "https://api.exa.ai/search"
+MAX_BYTES = 2_000_000
+TTL = 7 * 86400
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+def emit(obj):
+    print(json.dumps(obj, ensure_ascii=False, separators=(",",":")))
+
+def normalize(value):
+    if not isinstance(value,str) or any(ord(c)<33 for c in value):
+        raise ValueError("expected a public X status URL")
+    u=urlsplit(value)
+    if u.scheme not in ("http","https") or u.hostname not in X_HOSTS or u.username or u.password or u.port not in (None,80,443):
+        raise ValueError("expected a public X status URL")
+    if any(k.lower() in SECRET_NAMES for k,v in parse_qsl(u.query, keep_blank_values=True)):
+        raise ValueError("credential-bearing URL rejected")
+    m=re.fullmatch(r"/(?:([A-Za-z0-9_]{1,15})/status(?:es)?|i/(?:web/)?status)/(\d{8,22})(?:/(?:photo|video)/\d+)?/?",u.path)
+    if not m:
+        raise ValueError("expected an individual X status URL")
+    author,ident=m.groups()
+    if author and author.lower()=="i": author=None
+    return {"id":ident,"author":author,"url":f"https://x.com/{author or 'i/web'}/status/{ident}"}
+
+def safe_link(value, media=False):
+    try:
+        u=urlsplit(str(value))
+        if u.scheme!="https" or not u.hostname or u.username or u.password or u.port not in (None,443): return None
+        if '.' not in u.hostname or u.hostname in {"localhost"} or u.hostname.endswith((".localhost",".local",".internal")): return None
+        if any(k.lower() in SECRET_NAMES or k.lower().startswith(("x-amz-","x-goog-")) for k,v in parse_qsl(u.query, keep_blank_values=True)): return None
+        if media and (u.hostname not in MEDIA_HOSTS or any(k not in {"format","name","tag"} for k,v in parse_qsl(u.query, keep_blank_values=True))): return None
+        return urlunsplit((u.scheme,u.netloc,u.path,u.query,""))
+    except (ValueError,TypeError):
+        return None
+
+class EmbedParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True);self.inside=False;self.text=[];self.links=[];self.current=None
+    def handle_starttag(self,tag,attrs):
+        if tag=="p": self.inside=True
+        if self.inside and tag=="br": self.text.append("\n")
+        if self.inside and tag=="a":
+            self.current={"href":dict(attrs).get("href",""),"label":""}
+    def handle_data(self,data):
+        if self.inside:
+            self.text.append(data)
+            if self.current is not None:self.current["label"]+=data
+    def handle_endtag(self,tag):
+        if tag=="a" and self.current is not None:
+            self.links.append(self.current);self.current=None
+        if tag=="p":self.inside=False
+
+def parse_embed(obj, target):
+    returned=normalize(obj.get("url",""))
+    if returned["id"]!=target["id"]: raise ValueError("oEmbed result ID mismatch")
+    if target["author"] and returned["author"] and target["author"].lower()!=returned["author"].lower():
+        raise ValueError("oEmbed result author mismatch")
+    parser=EmbedParser();parser.feed(obj.get("html",""))
+    body="".join(parser.text).strip()
+    if not body:raise ValueError("oEmbed has no post body")
+    media_hints=[x["href"] for x in parser.links if "pic.twitter.com/" in x["label"]]
+    for x in parser.links:
+        if x["href"] in media_hints and body.endswith(x["label"]):body=body[:-len(x["label"])].rstrip()
+    partial=bool(re.search(r"(?:…|\.\.\.)(?:\s|https?://\S+)*$",body))
+    return {**target,"ok":True,"source":OEMBED,"author_display":obj.get("author_name"),
+            "text":body,"text_status":"partial" if partial else "visible_unverified",
+            "media_status":"unknown","media_hints":media_hints,
+            "links":list(dict.fromkeys(u for x in parser.links if (u:=safe_link(x["href"])))),
+            "complete":False,"next":"Verify missing/truncated text and actual media via public source; embed is not a full media manifest."}
+
+def request_json(url,body=None,key=None,proxy=None,auth_header="Authorization"):
+    handlers=[NoRedirect()]
+    if proxy:handlers.append(ProxyHandler({"https":proxy,"http":proxy}))
+    opener=build_opener(*handlers)
+    headers={"User-Agent":"XPublicReader/1.0","Accept":"application/json"}
+    if body is not None:headers["Content-Type"]="application/json"
+    if key:
+        if url not in (AGENTLENS, EXA): raise ValueError("Unknown credential destination")
+        headers[auth_header] = "Bearer "+key if auth_header=="Authorization" else key
+    try:
+        req=Request(url,method="POST" if body is not None else "GET",headers=headers,
+                    data=json.dumps(body).encode("utf-8") if body is not None else None)
+        with opener.open(req,timeout=20) as r:
+            data=r.read(MAX_BYTES+1)
+            if len(data)>MAX_BYTES:return {"ok":False,"code":"RESPONSE_TOO_LARGE","stop":True}
+            parsed=json.loads(data)
+            return parsed if isinstance(parsed,dict) else {"ok":False,"code":"INVALID_RESPONSE","stop":True}
+    except HTTPError as e:
+        # Never print messages, headers, auth data or raw error body.
+        info={"ok":False,"code":f"HTTP_{e.code}","stop":True}
+        retry=e.headers.get("Retry-After","") if e.headers else ""
+        if retry.isdigit():info["retry_after_seconds"]=int(retry)
+        return info
+    except (URLError,OSError,ValueError):
+        return {"ok":False,"code":"NETWORK_OR_RESPONSE_ERROR","stop":True}
+
+def cache_dir():
+    return Path(os.environ.get("LOCALAPPDATA",str(Path.home()/".cache")))/"XPublicReader"/"cache"
+
+def cache_load(target,directory=None):
+    base=directory or cache_dir();f=base/(target["id"]+".json")
+    try:
+        v=json.loads(f.read_text(encoding="utf-8"))
+        if v.get("id")!=target["id"] or not v.get("complete") or time.time()-v["cached_at"]>TTL:return None
+        return {**v,"cache_hit":True}
+    except (OSError,ValueError,KeyError,TypeError):return None
+
+def validate_record(target,v):
+    if not isinstance(v,dict) or str(v.get("id"))!=target["id"] or v.get("source_match") is not True:
+        raise ValueError("record needs verified exact source identity")
+    author=v.get("author")
+    if target["author"] and (not isinstance(author,str) or author.lower()!=target["author"].lower()):
+        raise ValueError("record author mismatch")
+    if not isinstance(v.get("text"),str) or not v["text"].strip() or v.get("text_status")!="verified":
+        raise ValueError("text not verified complete")
+    source=safe_link(v.get("source"))
+    if not source:raise ValueError("public HTTPS evidence source required")
+    media=v.get("media")
+    if not isinstance(media,list) or type(v.get("media_count")) is not int or v["media_count"]!=len(media):
+        raise ValueError("media manifest count mismatch")
+    if v.get("media_status") not in ("none_confirmed","verified") or (v["media_status"]=="none_confirmed" and media):
+        raise ValueError("media completeness not verified")
+    clean=[];seen=set()
+    for m in media:
+        if not isinstance(m,dict) or not m.get("obtained") or not m.get("interpreted"):
+            raise ValueError("media not actually obtained and interpreted")
+        u=safe_link(m.get("url"),media=True)
+        if not u or u in seen or m.get("type") not in {"photo","image","video","gif"}:raise ValueError("duplicate or unverified public media source")
+        seen.add(u);clean.append({"type":m["type"],"url":u,"obtained":True,"interpreted":True})
+    links=v.get("links",[])
+    if not isinstance(links,list):raise ValueError("links must be a list")
+    return {**target,"author":author or target["author"],"source":source,"source_match":True,"text":v["text"],
+            "text_status":"verified","media_status":v["media_status"],"media_count":len(clean),"media":clean,
+            "links":list(dict.fromkeys(u for x in links if (u:=safe_link(x)))),
+            "complete":True,"cached_at":time.time(),"text_sha256":hashlib.sha256(v["text"].encode("utf-8")).hexdigest()}
+
+def record(target,v,directory=None):
+    cleaned=validate_record(target,v);base=directory or cache_dir();base.mkdir(parents=True,exist_ok=True)
+    dest=base/(target["id"]+".json")
+    fd,path=tempfile.mkstemp(prefix="xread-",suffix=".tmp",dir=base)
+    try:
+        with os.fdopen(fd,"w",encoding="utf-8") as f:json.dump(cleaned,f,ensure_ascii=False)
+        os.replace(path,dest)
+    finally:
+        if os.path.exists(path):os.unlink(path)
+    assert cache_load(target,base)["text_sha256"]==cleaned["text_sha256"]
+    return {"ok":True,"id":target["id"],"cached":True,"media_count":cleaned["media_count"]}
+
+def fxtwitter(target,proxy):
+    # The API is public, no credentials, redirects or retries. Use only a normalized public status.
+    endpoint=FXTWITTER+"/"+(target["author"] or "i")+"/status/"+target["id"]
+    response=request_json(endpoint,proxy=proxy)
+    if response.get("ok") is False:return {**response,"id":target["id"]}
+    if response.get("code")!=200:return {"ok":False,"id":target["id"],"code":"FX_UNAVAILABLE","stop":True}
+    tweet=response.get("tweet")
+    if not isinstance(tweet,dict):return {"ok":False,"id":target["id"],"code":"FX_INVALID_RESPONSE","stop":True}
+    auth=tweet.get("author")
+    author=(auth.get("screen_name") or auth.get("username")) if isinstance(auth,dict) else None
+    if not isinstance(author,str) or not re.fullmatch(r"[A-Za-z0-9_]{1,15}",author) or str(tweet.get("id"))!=target["id"] or (target["author"] and author.lower()!=target["author"].lower()):
+        return {"ok":False,"id":target["id"],"code":"FX_IDENTITY_MISMATCH","stop":True}
+    if tweet.get("url"):
+        try:
+            reported=normalize(tweet["url"])
+            if reported["id"]!=target["id"] or (reported["author"] and reported["author"].lower()!=author.lower()):raise ValueError("URL mismatch")
+        except (ValueError,TypeError):
+            return {"ok":False,"id":target["id"],"code":"FX_IDENTITY_MISMATCH","stop":True}
+    text=tweet.get("text")
+    if not isinstance(text,str) or not text.strip():
+        return {"ok":False,"id":target["id"],"code":"FX_NO_TEXT","stop":True}
+    media=tweet.get("media")
+    media=media if isinstance(media,dict) else {}
+    reported=[]
+    for key,default in (("photos","photo"),("videos","video")):
+        items=media.get(key)
+        if isinstance(items,list):reported.extend((v,default) for v in items)
+    if not reported and isinstance(media.get("all"),list):
+        reported.extend((v,"unknown") for v in media["all"] if isinstance(v,dict) and v.get("type")!="mosaic_photo")
+    manifest=[];seen=set()
+    for m,default in reported:
+        if not isinstance(m,dict):continue
+        typ=m.get("type") or default
+        if typ not in ("photo","image","video","gif"):continue
+        url=safe_link(m.get("url"),media=True)
+        if not url and typ in ("video","gif") and isinstance(m.get("formats"),list):
+            url=next((u for f in m["formats"] if isinstance(f,dict) and (u:=safe_link(f.get("url"),media=True))),None)
+        if url and url not in seen:
+            seen.add(url);manifest.append({"type":typ,"url":url,"requires_check":True})
+    links=[]
+    for u in re.findall(r"https://[^\s<>\"']+",text):
+        clean=safe_link(u.rstrip(".,;:!?)）】。，"))
+        if clean and clean not in links:links.append(clean)
+    quote=tweet.get("quote")
+    quote_url=safe_link(quote.get("url")) if isinstance(quote,dict) else None
+    if quote_url and quote_url not in links:links.append(quote_url)
+    article=bool(tweet.get("article"))
+    partial=article or bool(re.search(r"(?:…|\.\.\.)(?:\s|https?://\S+)*$",text.strip()))
+    # Provider's manifest is evidence of reported links, not proof the media was obtained or interpreted.
+    return {**target,"author":author,"ok":True,"source":endpoint,"source_match":True,
+            "published_at":tweet.get("created_at"),"text":text,
+            "text_status":"partial" if partial else "provider_reported",
+            "media_status":"provider_reported_unverified","reported_media_count":len(reported),
+            "safe_media_count":len(manifest),"media":manifest,"links":links,"quote_url":quote_url,
+            "article_requires_separate_read":article,"complete":False,
+            "next":"Verify body against source when needed, inspect reported media, and read linked articles/quotes separately. Never cache unverified completeness."}
+
+def agentlens(target,original,free,proxy):
+    key=os.environ.get("AGENT_LENS_API_KEY")
+    if not key:return {"ok":False,"id":target["id"],"code":"NEED_KEY","stop":True}
+    if not free:return {"ok":False,"id":target["id"],"code":"FREE_PLAN_NOT_CONFIRMED","stop":True}
+    if key in original:return {"ok":False,"code":"CREDENTIAL_URL_REJECTED","stop":True}
+    response=request_json(AGENTLENS,{"url":target["url"]},key,proxy)
+    if response.get("ok") is False:return {**response,"id":target["id"]}
+    data=response.get("data") if isinstance(response.get("data"),dict) else {}
+    if response.get("success") is not True:
+        return {"ok":False,"id":target["id"],"code":"AGENTLENS_UNSUCCESSFUL","stop":True}
+    media=data.get("media") if isinstance(data.get("media"),list) else []
+    compact=[]
+    for m in media:
+        if not isinstance(m,dict):continue
+        u=safe_link(m.get("source_url") or m.get("url"),media=True)
+        typ=m.get("type") if m.get("type") in ("image","photo","video","gif","audio") else "unknown"
+        compact.append({"type":typ,"url":u,"requires_check":True})
+    return {**target,"ok":True,"source":AGENTLENS,"author_display":data.get("authorName"),
+            "published_at":data.get("publishedAt"),"text":data.get("text") or "",
+            "title":data.get("title"),"media":compact,"reported_media_count":len(media),
+            "text_status":"unverified","media_status":"unverified","complete":False,
+            "next":"Verify target ID/body and actual media. Do not print raw API response or signed media URLs."}
+
+def exa(target,free,proxy):
+    key=os.environ.get("EXA_API_KEY")
+    if not key:return {"ok":False,"id":target["id"],"code":"NEED_EXA_KEY","stop":True}
+    if not free:return {"ok":False,"id":target["id"],"code":"FREE_PLAN_NOT_CONFIRMED","stop":True}
+    body={"query":target["url"]+" "+target["id"],"type":"lite","numResults":3,"contents":{"highlights":True}}
+    response=request_json(EXA,body,key,proxy,auth_header="x-api-key")
+    if response.get("ok") is False:return {**response,"id":target["id"]}
+    results=response.get("results")
+    if not isinstance(results,list):return {"ok":False,"id":target["id"],"code":"INVALID_RESPONSE","stop":True}
+    candidates=[]
+    for r in results[:3]:
+        if not isinstance(r,dict):continue
+        url=safe_link(r.get("url"))
+        if not url:continue
+        exact=False
+        try:
+            t=normalize(url)
+            exact=t["id"]==target["id"] and (not target["author"] or not t["author"] or t["author"].lower()==target["author"].lower())
+        except ValueError:pass
+        highlights=r.get("highlights")
+        if not isinstance(highlights,list):highlights=[]
+        candidates.append({"url":url,"title":str(r.get("title") or "")[:180],"exact_x_id_match":exact,"highlights":[str(x)[:600] for x in highlights[:3] if isinstance(x,str)]})
+    return {**target,"ok":True,"source":EXA,"candidates":candidates,"complete":False,"next":"Search results are leads, not proof of full text or media. Verify exact source."}
+
+def selftest():
+    u="https://x.com/demo/status/1234567890123456789?a=abc&s=20";target=normalize(u)
+    assert target["url"]=="https://x.com/demo/status/1234567890123456789"
+    for bad in ["https://evil.example/demo/status/1234567890123456789","https://x.com/demo/status/1234567890123456789?token=abc","https://user@x.com/demo/status/1234567890123456789"]:
+        try:normalize(bad)
+        except ValueError:pass
+        else:raise AssertionError("invalid URL accepted")
+    a=parse_embed({"url":target["url"],"html":"<blockquote><p>text… <a href='https://t.co/test'>pic.twitter.com/test</a></p></blockquote>"},target)
+    assert a["text_status"]=="partial" and not a["complete"] and a["media_hints"]
+    b={"id":target["id"],"author":"demo","source":target["url"],"source_match":True,"text":"complete body","text_status":"verified","media_status":"none_confirmed","media_count":0,"media":[],"links":[]}
+    with tempfile.TemporaryDirectory() as tmp:
+        base=Path(tmp);assert record(target,b,base)["cached"];assert cache_load(target,base)["text"]=="complete body"
+        try:validate_record(target,{**b,"media_status":"unknown"})
+        except ValueError:pass
+        else:raise AssertionError("partial evidence cached")
+        try:validate_record(target,{**b,"media_status":"verified","media_count":1,"media":[{"type":"photo","url":"https://pbs.twimg.com/media/abc.jpg?token=private","obtained":True,"interpreted":True}]})
+        except ValueError:pass
+        else:raise AssertionError("signed URL accepted")
+    emit({"ok":True,"tests":"normalization, rejected host/credential, truncated body, strict cache, signed URL rejection"})
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--version",action="version",version=VERSION)
+    sub=ap.add_subparsers(dest="command",required=True)
+    for name in ("normalize","probe","record","fxtwitter","agentlens","exa"):
+        p=sub.add_parser(name);p.add_argument("url")
+        if name=="probe":p.add_argument("--refresh",action="store_true");p.add_argument("--proxy")
+        if name=="record":p.add_argument("--input",required=True)
+        if name=="fxtwitter":p.add_argument("--proxy")
+        if name in ("agentlens","exa"):p.add_argument("--free-plan-confirmed",action="store_true");p.add_argument("--proxy")
+    sub.add_parser("selftest")
+    a=ap.parse_args()
+    if a.command=="selftest":selftest();return
+    try:
+        t=normalize(a.url)
+        if a.command=="normalize":emit(t)
+        elif a.command=="record":emit(record(t,json.loads(Path(a.input).read_text(encoding="utf-8-sig"))))
+        elif a.command=="fxtwitter":emit(fxtwitter(t,a.proxy))
+        elif a.command=="agentlens":emit(agentlens(t,a.url,a.free_plan_confirmed,a.proxy))
+        elif a.command=="exa":emit(exa(t,a.free_plan_confirmed,a.proxy))
+        else:
+            cached=None if a.refresh else cache_load(t)
+            if cached:emit(cached);return
+            r=request_json(OEMBED+"?"+urlencode({"url":t["url"],"omit_script":"true"}),proxy=a.proxy)
+            if r.get("ok") is False:emit({**t,**r});return
+            emit(parse_embed(r,t))
+    except (ValueError,TypeError,KeyError,OSError):
+        emit({"ok":False,"code":"INVALID_INPUT_OR_UNVERIFIED_RESPONSE","stop":True})
+        sys.exit(1)
+
+if __name__=="__main__":
+    main()

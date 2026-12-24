@@ -1,0 +1,29 @@
+{
+  "core": {
+    "python": ">=3.10",
+    "third_party_python_packages": []
+  },
+  "optional": {
+    "agent_reach": {
+      "version": "1.6.3",
+      "license": "MIT",
+      "source": "https://github.com/Panniantong/Agent-Reach",
+      "wheel": "https://github.com/Panniantong/Agent-Reach/releases/download/v1.6.3/agent_reach-1.6.3-py3-none-any.whl",
+      "sha256": "41479c337b8e5536bce79390ef505f2c0dfaf4b45caec398865a7318313010f2",
+      "installer": "uv"
+    },
+    "agentlens_connector": {
+      "source": "https://github.com/inkad-code/AgentLens-Social-Connector",
+      "commit": "5cf4e434e961633b4d5f897737e8de195b5d689a",
+      "license": "MIT",
+      "required": false
+    },
+    "services": {
+      "x_oembed": "https://publish.x.com/oembed",
+      "agentlens": "https://agentlensapi.io/api/v1/fetch",
+      "exa": "https://api.exa.ai/search",
+      "fxtwitter": "https://api.fxtwitter.com"
+    }
+  },
+  "version": "0.1.0"
+}
