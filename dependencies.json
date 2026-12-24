@@ -22,8 +22,10 @@
       "x_oembed": "https://publish.x.com/oembed",
       "agentlens": "https://agentlensapi.io/api/v1/fetch",
       "exa": "https://api.exa.ai/search",
-      "fxtwitter": "https://api.fxtwitter.com"
+      "fxtwitter": "https://api.fxtwitter.com",
+      "keenable_fetch": "https://api.keenable.ai/v1/fetch/public",
+      "keenable_search": "https://api.keenable.ai/v1/search/public"
     }
   },
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

@@ -10,6 +10,8 @@
 
 - 可选 Exa: https://exa.ai/docs；固定 POST https://api.exa.ai/search，使用 `EXA_API_KEY`，Lite 搜索最多 3 条结果；免费额度已确认才调用。返回仅为检索线索，不代表正文或媒体完整。
 
+- Keenable: https://docs.keenable.ai/ （[定价](https://keenable.ai/pricing)、[隐私](https://docs.keenable.ai/data-privacy)）。仅调用匿名 `POST https://api.keenable.ai/v1/fetch/public` 和 `/v1/search/public`；不读 KEENABLE_API_KEY，不发送账户凭证。免费共享每 IP 每小时 1000 次（可能变更）；无账号，无自动付费。搜索仅返回最多三条精简候选，抓取只抽目标帖主正文和真实媒体候选，过滤头像、登录界面和评论。若结果不匹配、拒绝、超时、限流、返回结构不完整，停止该路径。匿名抓取可能不支持所有网站；图片链接不等于实际看图、视频和引用帖另行核验。服务默认记录查询、URL 和结果，勿发送私密内容。
+
 ## 记录格式
 只有当精确来源正文已核对且媒体完整性已确认，才通过本地缓存记录。先将以下结构写到一次性 JSON 文件：
 ```json

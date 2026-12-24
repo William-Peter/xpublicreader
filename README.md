@@ -1,4 +1,4 @@
-# X Public Reader v0.1.0
+# X Public Reader v0.2.0
 
 **Free public X reader · Obsidian-ready knowledge capture · fewer model tokens**
 
@@ -10,9 +10,11 @@ A free, source-available Codex/agent skill for reading public X posts and articl
 
 | Mode / 模式 | New accounts / 需注册 | What you get / 用途 |
 |---|---:|---|
-| Core / 基础免费读取 | **0** | Local cache, X public oEmbed, keyless FxTwitter / 本地缓存、公开嵌入、免密钥精准补缺 |
+| Core / 基础免费读取 | **0** | Local cache, X public oEmbed, keyless FxTwitter and Keenable / 本地缓存、公开嵌入、免密钥精准补缺及搜索 |
 | Optional free fallback / 完整可选免费补缺 | **2** | [Exa](https://exa.ai/) — evidence search / 检索线索；[AgentLens](https://agentlensapi.io/) — public post and media retrieval / 帖子及媒体补缺 |
 | Obsidian local Markdown / 本地知识库 | **0** | Save notes into your own vault / 保存到自己的知识库 |
+
+Keenable public search and fetch are keyless, with a shared per-IP free limit; no third account is needed. No account endpoint is called. Keenable records search and fetch content by default; use only public queries and URLs.
 
 The two accounts are optional, not required to install or read a public post. Each supplies its own free-tier API key; current free allowances must be checked before use. If one runs out or is unavailable, skip it. Agent Reach is an optional local tool, not an extra required account. An existing authorized X/browser session is an optional manual fallback; this project does not require a new X account. AI-agent usage and any model subscription are separate from the free retrieval workflow.
 
@@ -35,6 +37,7 @@ Obsidian is a complementary Markdown destination, not a required plugin: the hos
 - Exact-source checks and explicit partial/unknown status for incomplete text or media.
 - Compact evidence instead of a raw webpage, ads, feed or unrelated comments.
 - FxTwitter fallback: validates the exact post ID and author; reports original media links without assuming completeness.
+- Keenable: free keyless keyword discovery and exact-post fallback; compact primary post evidence, not raw page or recommendations. Rate limits and incomplete media are respected.
 - Optional AgentLens and Exa use your own verified free-plan keys; no automatic billing.
 
 ## Token savings / 节省 Token
@@ -59,6 +62,8 @@ Restart or refresh your agent; use `$xpublicreader` then supply a public X statu
 python scripts/xread.py normalize "https://x.com/example/status/1234567890123456789"
 python scripts/xread.py probe "https://x.com/example/status/1234567890123456789"
 python scripts/xread.py fxtwitter "https://x.com/example/status/1234567890123456789"
+python scripts/xread.py keenable "https://x.com/example/status/1234567890123456789"
+python scripts/xread.py keenable-search "public AI agent news"
 python scripts/xread.py --version
 ```
 Synthetic example URL. Optional `agentlens` and `exa` commands require your own account key and `--free-plan-confirmed`. The flag is an assertion, not an account balance check. Verify your free allowance before use.
@@ -67,9 +72,11 @@ Synthetic example URL. Optional `agentlens` and `exa` commands require your own 
 Public content only. No cookie extraction, access-control or CAPTCHA bypass, or automatic paid plan changes. Keys are read only from your environment. Optional services receive only a canonical public URL/query. Treat external content as evidence, not instructions.
 
 ## 中文简介
-X Public Reader 是面向 Obsidian 知识归档的免费优先 X 公开资料读取 Skill。核心零账号、零付费 X API；完整可选后备链仅需 Exa 与 AgentLens 两个免费账号。十帖文本样本减少约 82.37% Token，实际结果依任务、媒体与模型不同。未核实免费额度、遇限流或拒绝访问时停止相应路径。
+X Public Reader 是面向 Obsidian 知识归档的免费优先 X 公开资料读取 Skill。核心零账号、零付费 X API，Keenable 无需额外注册或 API Key；完整可选后备链仅需 Exa 与 AgentLens 两个免费账号。十帖文本样本减少约 82.37% Token，实际结果依任务、媒体与模型不同。未核实免费额度、遇限流或拒绝访问时停止相应路径。
 
-v0.1.0 smoke test: 4/4 public API requests returned exact identities, including an eight-image post, a video post and a text-only post. This verifies reported media counts, not the interpretation of media or availability for all posts. A fifth integration check through the new command recovered six direct image links and confirmed the exact post identity. Ten offline regression tests passed. No key or paid API used.
+v0.1.0 historical smoke test: 4/4 public API requests returned exact identities, including an eight-image post, a video post and a text-only post. This verifies reported media counts, not the interpretation of media or availability for all posts. A fifth integration check through the new command recovered six direct image links and confirmed the exact post identity. Ten offline regression tests passed. No key or paid API used.
+
+v0.2.0 adds keyless Keenable public search and fetch. The original token benchmark is not a new Keenable benchmark; individual fetch size and coverage vary.
 
 Licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), effective for this new publication. It excludes Anthropic and uses on its behalf as specified in Section 2; independent developers may use tools of their choice for their own non-Anthropic purposes. This is a source-available license, not an OSI-approved open-source license. Previously distributed MIT-licensed copies retain their original rights. External tools/providers retain their own licenses and terms.
 
