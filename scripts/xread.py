@@ -11,7 +11,7 @@ MEDIA_HOSTS = {"pbs.twimg.com","video.twimg.com"}
 SECRET_NAMES = {"api_key","apikey","access_token","auth_token","authorization","password","session_token","credential","signature","sig","secret","token","key"}
 OEMBED = "https://publish.x.com/oembed"
 FXTWITTER = "https://api.fxtwitter.com"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 KEENABLE_FETCH = "https://api.keenable.ai/v1/fetch/public"
 KEENABLE_SEARCH = "https://api.keenable.ai/v1/search/public"
 AGENTLENS = "https://agentlensapi.io/api/v1/fetch"
@@ -390,11 +390,12 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--version",action="version",version=VERSION)
     sub=ap.add_subparsers(dest="command",required=True)
-    for name in ("normalize","probe","record","fxtwitter","agentlens","exa","keenable"):
+    for name in ("normalize","probe","record","fxtwitter","agentlens","exa","keenable","muse"):
         p=sub.add_parser(name);p.add_argument("url")
         if name=="probe":p.add_argument("--refresh",action="store_true");p.add_argument("--proxy")
         if name=="record":p.add_argument("--input",required=True)
         if name in ("fxtwitter","keenable"):p.add_argument("--proxy")
+        if name=="muse":p.add_argument("--mode",choices=["post","thread"],default="post");p.add_argument("--replies",action="store_true")
         if name in ("agentlens","exa"):p.add_argument("--free-plan-confirmed",action="store_true");p.add_argument("--proxy")
     p=sub.add_parser("keenable-search");p.add_argument("query");p.add_argument("--proxy")
     sub.add_parser("selftest")
@@ -407,6 +408,9 @@ def main():
         elif a.command=="record":emit(record(t,json.loads(Path(a.input).read_text(encoding="utf-8-sig"))))
         elif a.command=="fxtwitter":emit(fxtwitter(t,a.proxy))
         elif a.command=="keenable":emit(keenable_fetch(t,a.proxy))
+        elif a.command=="muse":
+            from muse_adapter import adapt
+            emit(adapt(t,safe_link,a.mode,a.replies))
         elif a.command=="agentlens":emit(agentlens(t,a.url,a.free_plan_confirmed,a.proxy))
         elif a.command=="exa":emit(exa(t,a.free_plan_confirmed,a.proxy))
         else:

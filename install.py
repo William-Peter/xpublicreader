@@ -1,7 +1,7 @@
-"""Install the four runtime skill files; optional pinned Agent Reach dependency."""
+"""Install the runtime skill files; optional pinned Agent Reach dependency."""
 import argparse, hashlib, json, os, pathlib, shutil, subprocess, tempfile, urllib.request
 ROOT=pathlib.Path(__file__).resolve().parent
-FILES=("SKILL.md","agents/openai.yaml","references/retrieval.md","scripts/xread.py")
+FILES=("SKILL.md","agents/openai.yaml","references/retrieval.md","scripts/xread.py","scripts/muse_adapter.py","scripts/vendor/muse_x_thread.py","scripts/vendor/MUSE_LICENSE.txt")
 def install(dest):
     dest=dest.expanduser().resolve()
     if dest.exists(): raise SystemExit("Destination already exists; no overwrite.")

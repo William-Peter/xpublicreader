@@ -12,6 +12,8 @@
 
 - Keenable: https://docs.keenable.ai/ （[定价](https://keenable.ai/pricing)、[隐私](https://docs.keenable.ai/data-privacy)）。仅调用匿名 `POST https://api.keenable.ai/v1/fetch/public` 和 `/v1/search/public`；不读 KEENABLE_API_KEY，不发送账户凭证。免费共享每 IP 每小时 1000 次（可能变更）；无账号，无自动付费。搜索仅返回最多三条精简候选，抓取只抽目标帖主正文和真实媒体候选，过滤头像、登录界面和评论。若结果不匹配、拒绝、超时、限流、返回结构不完整，停止该路径。匿名抓取可能不支持所有网站；图片链接不等于实际看图、视频和引用帖另行核验。服务默认记录查询、URL 和结果，勿发送私密内容。
 
+- Muse-tan：https://github.com/nyanshiba/muse-tan 。公开访客 GraphQL，不使用用户凭证；单帖只查指定 ID，线程返回正文、引用、祖先链，回复正文仅明确要求时输出。最多单帖4／线程18次请求，正常系统网络，拒绝或限流立即停止；不启用原项目的直连模式、token 刷新重试或 JS queryId 刷新。接口未正式文档化，可能变化。只提供照片链接，不证明图片已查看；视频、GIF 和文章附件需单独核验。不得用于批量采集或轮询。
+
 ## 记录格式
 只有当精确来源正文已核对且媒体完整性已确认，才通过本地缓存记录。先将以下结构写到一次性 JSON 文件：
 ```json

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+- Add pinned, MIT-derived Muse-tan adapter for public Articles, threads and quote chains (on demand only).
+- Keep FxTwitter as the ordinary single-post path. Bound requests, omit replies unless requested, report missing data and photo-only manifests. Disable alternate transport and retry on denial; preserve account requirements and strict cache.
+
 ## 0.2.0
 - Add anonymous Keenable public X search and exact-post fetch, with no API key or paid endpoint.
 - Keep FxTwitter as primary exact-post fallback, limit discovery to three compact X leads; do not cache unverified media.

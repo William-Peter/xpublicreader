@@ -1,4 +1,4 @@
-# X Public Reader v0.2.0
+# X Public Reader v0.3.0
 
 **Free public X reader · Obsidian-ready knowledge capture · fewer model tokens**
 
@@ -10,7 +10,7 @@ A free, source-available Codex/agent skill for reading public X posts and articl
 
 | Mode / 模式 | New accounts / 需注册 | What you get / 用途 |
 |---|---:|---|
-| Core / 基础免费读取 | **0** | Local cache, X public oEmbed, keyless FxTwitter and Keenable / 本地缓存、公开嵌入、免密钥精准补缺及搜索 |
+| Core / 基础免费读取 | **0** | Local cache, X public oEmbed, keyless FxTwitter, Muse and Keenable / 本地缓存、公开嵌入、免密钥精准补缺、长文与线程、搜索 |
 | Optional free fallback / 完整可选免费补缺 | **2** | [Exa](https://exa.ai/) — evidence search / 检索线索；[AgentLens](https://agentlensapi.io/) — public post and media retrieval / 帖子及媒体补缺 |
 | Obsidian local Markdown / 本地知识库 | **0** | Save notes into your own vault / 保存到自己的知识库 |
 
@@ -37,6 +37,7 @@ Obsidian is a complementary Markdown destination, not a required plugin: the hos
 - Exact-source checks and explicit partial/unknown status for incomplete text or media.
 - Compact evidence instead of a raw webpage, ads, feed or unrelated comments.
 - FxTwitter fallback: validates the exact post ID and author; reports original media links without assuming completeness.
+- Muse-tan: bundled MIT-derived reader for on-demand X Articles and threads, with a fixed request cap, no browser/account, no automatic retry after access denial. Photo links only; partial replies and unsupported videos/GIFs are explicit.
 - Keenable: free keyless keyword discovery and exact-post fallback; compact primary post evidence, not raw page or recommendations. Rate limits and incomplete media are respected.
 - Optional AgentLens and Exa use your own verified free-plan keys; no automatic billing.
 
@@ -55,13 +56,14 @@ python install.py
 python scripts/xread.py selftest
 ```
 
-Restart or refresh your agent; use `$xpublicreader` then supply a public X status URL. The installer copies four runtime files and refuses to overwrite an existing skill. Use `--dest` for another folder. Optional dependencies and pinned sources are in [DEPENDENCIES.md](DEPENDENCIES.md) and [dependencies.json](dependencies.json).
+Restart or refresh your agent; use `$xpublicreader` then supply a public X status URL. The installer copies the runtime skill files and pinned Muse dependency and refuses to overwrite an existing skill. Use `--dest` for another folder. Optional dependencies and pinned sources are in [DEPENDENCIES.md](DEPENDENCIES.md) and [dependencies.json](dependencies.json).
 
 ## CLI
 ```bash
 python scripts/xread.py normalize "https://x.com/example/status/1234567890123456789"
 python scripts/xread.py probe "https://x.com/example/status/1234567890123456789"
 python scripts/xread.py fxtwitter "https://x.com/example/status/1234567890123456789"
+python scripts/xread.py muse "https://x.com/example/status/1234567890123456789" --mode thread
 python scripts/xread.py keenable "https://x.com/example/status/1234567890123456789"
 python scripts/xread.py keenable-search "public AI agent news"
 python scripts/xread.py --version
@@ -75,6 +77,8 @@ Public content only. No cookie extraction, access-control or CAPTCHA bypass, or 
 X Public Reader 是面向 Obsidian 知识归档的免费优先 X 公开资料读取 Skill。核心零账号、零付费 X API，Keenable 无需额外注册或 API Key；完整可选后备链仅需 Exa 与 AgentLens 两个免费账号。十帖文本样本减少约 82.37% Token，实际结果依任务、媒体与模型不同。未核实免费额度、遇限流或拒绝访问时停止相应路径。
 
 v0.1.0 historical smoke test: 4/4 public API requests returned exact identities, including an eight-image post, a video post and a text-only post. This verifies reported media counts, not the interpretation of media or availability for all posts. A fifth integration check through the new command recovered six direct image links and confirmed the exact post identity. Ten offline regression tests passed. No key or paid API used.
+
+v0.3.0 adds on-demand Muse-tan long-form and thread retrieval (no polling, videos/GIFs not supported). The 2026-12-26 Windows upstream trial read 2 long posts, a 9,159-character article, a five-post thread (one nested reply missing), and six photo attachments. The integration only returns photo links; visual verification remains separate. No new token-savings percentage is claimed. The vendored MIT-derived code is separately licensed; see scripts/vendor/MUSE_LICENSE.txt.
 
 v0.2.0 adds keyless Keenable public search and fetch. The original token benchmark is not a new Keenable benchmark; individual fetch size and coverage vary.
 

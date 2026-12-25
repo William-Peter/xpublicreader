@@ -25,7 +25,16 @@
       "fxtwitter": "https://api.fxtwitter.com",
       "keenable_fetch": "https://api.keenable.ai/v1/fetch/public",
       "keenable_search": "https://api.keenable.ai/v1/search/public"
+    },
+    "muse_tan": {
+      "source": "https://github.com/nyanshiba/muse-tan",
+      "upstream_blob": "37a243ffa72e99953ee9d5908c984633b89f419a",
+      "license": "MIT",
+      "license_file": "scripts/vendor/MUSE_LICENSE.txt",
+      "required": false,
+      "bundled": true,
+      "limits": "on-demand public posts only; no alternate routing, no access-denial retries; photo links only"
     }
   },
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

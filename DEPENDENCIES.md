@@ -6,14 +6,16 @@ Core: Python 3.10+ standard library; no pip packages. The agent supplies availab
 | Python | Yes | 3.10+ (PSF) |
 | X oEmbed | Network for probe | https://publish.x.com/oembed |
 | FxTwitter / FxEmbed public API | Optional keyless fallback | https://github.com/FxEmbed/FxEmbed/wiki/Status-Fetch-API |
-| Keenable public search/fetch | Optional keyless, no package | https://docs.keenable.ai/ |\n| AgentLens API | Optional | https://agentlensapi.io/docs |
+| Muse-tan X reader | Optional on-demand built-in, stdlib only | https://github.com/nyanshiba/muse-tan (MIT; pinned upstream blob 37a243ffa72e99953ee9d5908c984633b89f419a; patched for bounded normal access) |
+| Keenable public search/fetch | Optional keyless, no package | https://docs.keenable.ai/ |
+| AgentLens API | Optional | https://agentlensapi.io/docs |
 | Exa API | Optional | https://exa.ai/docs |
 | Agent Reach | Optional cross-platform search | pinned 1.6.3 official wheel (MIT) |
 | AgentLens Social Connector | Optional independent skill | pinned upstream commit (MIT, Wiphox LLC); not required by built-in adapter |
 
 ## Account requirements / 账号数量
 
-- **0 new accounts** for the core workflow (X public oEmbed, FxTwitter, Keenable public endpoints, cache) and local Obsidian Markdown notes.
+- **0 new accounts** for the core workflow (X public oEmbed, FxTwitter, Muse-tan, Keenable public endpoints, cache) and local Obsidian Markdown notes.
 - **2 optional free-tier accounts** for both API fallbacks: **Exa** ([register](https://exa.ai/)) and **AgentLens** ([register](https://agentlensapi.io/)). Obtain one API key from each only if you choose to use the service. Free allowances vary and must be verified before use.
 - Agent Reach is optional and does not add a required account. No paid X API is required; the host AI agent may have its own access or usage limits.
 
