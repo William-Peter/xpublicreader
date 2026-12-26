@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+- Narrow scope to supplied public X posts and authorized Obsidian capture; remove general discovery CLI.
+- Extract provider-reported article body from ordered FxTwitter blocks before invoking additional retrieval; retain explicit verification status.
+
 ## 0.3.0
 - Add pinned, MIT-derived Muse-tan adapter for public Articles, threads and quote chains (on demand only).
 - Keep FxTwitter as the ordinary single-post path. Bound requests, omit replies unless requested, report missing data and photo-only manifests. Disable alternate transport and retry on denial; preserve account requirements and strict cache.

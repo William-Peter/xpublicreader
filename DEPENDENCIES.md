@@ -7,10 +7,10 @@ Core: Python 3.10+ standard library; no pip packages. The agent supplies availab
 | X oEmbed | Network for probe | https://publish.x.com/oembed |
 | FxTwitter / FxEmbed public API | Optional keyless fallback | https://github.com/FxEmbed/FxEmbed/wiki/Status-Fetch-API |
 | Muse-tan X reader | Optional on-demand built-in, stdlib only | https://github.com/nyanshiba/muse-tan (MIT; pinned upstream blob 37a243ffa72e99953ee9d5908c984633b89f419a; patched for bounded normal access) |
-| Keenable public search/fetch | Optional keyless, no package | https://docs.keenable.ai/ |
+| Keenable exact post fetch | Optional keyless, no package | https://docs.keenable.ai/ |
 | AgentLens API | Optional | https://agentlensapi.io/docs |
 | Exa API | Optional | https://exa.ai/docs |
-| Agent Reach | Optional cross-platform search | pinned 1.6.3 official wheel (MIT) |
+| Agent Reach | Optional exact-source lookup | pinned 1.6.3 official wheel (MIT) |
 | AgentLens Social Connector | Optional independent skill | pinned upstream commit (MIT, Wiphox LLC); not required by built-in adapter |
 
 ## Account requirements / 账号数量

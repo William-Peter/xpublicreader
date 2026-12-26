@@ -11,9 +11,8 @@ MEDIA_HOSTS = {"pbs.twimg.com","video.twimg.com"}
 SECRET_NAMES = {"api_key","apikey","access_token","auth_token","authorization","password","session_token","credential","signature","sig","secret","token","key"}
 OEMBED = "https://publish.x.com/oembed"
 FXTWITTER = "https://api.fxtwitter.com"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 KEENABLE_FETCH = "https://api.keenable.ai/v1/fetch/public"
-KEENABLE_SEARCH = "https://api.keenable.ai/v1/search/public"
 AGENTLENS = "https://agentlensapi.io/api/v1/fetch"
 EXA = "https://api.exa.ai/search"
 MAX_BYTES = 2_000_000
@@ -93,14 +92,14 @@ def request_json(url,body=None,key=None,proxy=None,auth_header="Authorization"):
     opener=build_opener(*handlers)
     headers={"User-Agent":"XPublicReader/1.0","Accept":"application/json"}
     if body is not None:headers["Content-Type"]="application/json"
-    if url in (KEENABLE_FETCH, KEENABLE_SEARCH): headers["X-Keenable-Title"]="X Public Reader"
+    if url == KEENABLE_FETCH: headers["X-Keenable-Title"]="X Public Reader"
     if key:
         if url not in (AGENTLENS, EXA): raise ValueError("Unknown credential destination")
         headers[auth_header] = "Bearer "+key if auth_header=="Authorization" else key
     try:
         req=Request(url,method="POST" if body is not None else "GET",headers=headers,
                     data=json.dumps(body).encode("utf-8") if body is not None else None)
-        with opener.open(req,timeout=35 if url in (KEENABLE_FETCH, KEENABLE_SEARCH) else 20) as r:
+        with opener.open(req,timeout=35 if url == KEENABLE_FETCH else 20) as r:
             data=r.read(MAX_BYTES+1)
             if len(data)>MAX_BYTES:return {"ok":False,"code":"RESPONSE_TOO_LARGE","stop":True}
             parsed=json.loads(data)
@@ -213,6 +212,19 @@ def fxtwitter(target,proxy):
     quote_url=safe_link(quote.get("url")) if isinstance(quote,dict) else None
     if quote_url and quote_url not in links:links.append(quote_url)
     article=bool(tweet.get("article"))
+    article_object=tweet.get("article")
+    article_text=None
+    article_title=None
+    if isinstance(article_object,dict):
+        content=article_object.get("content")
+        blocks=content.get("blocks") if isinstance(content,dict) else None
+        if isinstance(blocks,list) and 0<len(blocks)<=2000:
+            parts=[b["text"] for b in blocks if isinstance(b,dict) and isinstance(b.get("text"),str) and b["text"].strip()]
+            joined="\n\n".join(parts)
+            if joined.strip() and len(joined)<=100000:
+                article_text=joined
+                title=article_object.get("title")
+                article_title=title if isinstance(title,str) else None
     partial=article or bool(re.search(r"(?:…|\.\.\.)(?:\s|https?://\S+)*$",text.strip()))
     # Provider's manifest is evidence of reported links, not proof the media was obtained or interpreted.
     return {**target,"author":author,"ok":True,"source":endpoint,"source_match":True,
@@ -220,7 +232,8 @@ def fxtwitter(target,proxy):
             "text_status":"partial" if partial else "provider_reported",
             "media_status":"provider_reported_unverified","reported_media_count":len(reported),
             "safe_media_count":len(manifest),"media":manifest,"links":links,"quote_url":quote_url,
-            "article_requires_separate_read":article,"complete":False,
+            "article_requires_separate_read":article,"article_text":article_text,"article_title":article_title,
+            "article_text_status":"provider_reported_unverified" if article_text else "unknown" if article else "not_applicable","complete":False,
             "next":"Verify body against source when needed, inspect reported media, and read linked articles/quotes separately. Never cache unverified completeness."}
 
 def agentlens(target,original,free,proxy):
@@ -338,32 +351,6 @@ def keenable_fetch(target,proxy):
             "media":media,"links":urls,"complete":False,
             "next":"Exact post URL and author checked. Image candidates only; verify original text and all media (including video/quotes) independently before caching."}
 
-def keenable_search(query,proxy):
-    # Search only public X posts. Queries are sent to the third party and logged.
-    if not isinstance(query,str) or not 1<=len(query.strip())<=300 or any(ord(c)<32 for c in query):
-        return keenable_error("INVALID_PUBLIC_QUERY")
-    if re.search(r"(?i)\b(?:api[_ -]?key|password|authorization|access[_ -]?token|cookie)\s*[:=]",query):
-        return keenable_error("CREDENTIAL_QUERY_REJECTED")
-    response=request_json(KEENABLE_SEARCH,{"query":"site:x.com "+query.strip(),"max_results":3},proxy=proxy)
-    if response.get("ok") is False:return response
-    results=response.get("results")
-    if not isinstance(results,list):return keenable_error("KEENABLE_INVALID_RESPONSE")
-    candidates=[];seen=set()
-    for item in results[:3]:
-        if not isinstance(item,dict):continue
-        try:target=normalize(item.get("url",""))
-        except (ValueError,TypeError):continue
-        title=str(item.get("title") or "")
-        named=re.search(r"\(@([A-Za-z0-9_]{1,15})\)\s+on X\s*$",title,re.I)
-        if named and target["author"] and named.group(1).lower()!=target["author"].lower():continue
-        if target["id"] in seen:continue
-        seen.add(target["id"])
-        candidates.append({**target,"title":title[:160],
-                           "snippet":str(item.get("snippet") or "")[:500],
-                           "acquired_at":item.get("acquired_at")})
-    return {"ok":True,"source":KEENABLE_SEARCH,"candidates":candidates,"complete":False,
-            "next":"Search hits are leads only. Read each exact post and verify media separately. No account or paid endpoint used."}
-
 def selftest():
     u="https://x.com/demo/status/1234567890123456789?a=abc&s=20";target=normalize(u)
     assert target["url"]=="https://x.com/demo/status/1234567890123456789"
@@ -397,11 +384,9 @@ def main():
         if name in ("fxtwitter","keenable"):p.add_argument("--proxy")
         if name=="muse":p.add_argument("--mode",choices=["post","thread"],default="post");p.add_argument("--replies",action="store_true")
         if name in ("agentlens","exa"):p.add_argument("--free-plan-confirmed",action="store_true");p.add_argument("--proxy")
-    p=sub.add_parser("keenable-search");p.add_argument("query");p.add_argument("--proxy")
     sub.add_parser("selftest")
     a=ap.parse_args()
     if a.command=="selftest":selftest();return
-    if a.command=="keenable-search":emit(keenable_search(a.query,a.proxy));return
     try:
         t=normalize(a.url)
         if a.command=="normalize":emit(t)

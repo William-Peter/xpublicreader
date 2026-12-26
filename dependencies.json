@@ -23,8 +23,7 @@
       "agentlens": "https://agentlensapi.io/api/v1/fetch",
       "exa": "https://api.exa.ai/search",
       "fxtwitter": "https://api.fxtwitter.com",
-      "keenable_fetch": "https://api.keenable.ai/v1/fetch/public",
-      "keenable_search": "https://api.keenable.ai/v1/search/public"
+      "keenable_fetch": "https://api.keenable.ai/v1/fetch/public"
     },
     "muse_tan": {
       "source": "https://github.com/nyanshiba/muse-tan",
@@ -36,5 +35,5 @@
       "limits": "on-demand public posts only; no alternate routing, no access-denial retries; photo links only"
     }
   },
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

@@ -1,4 +1,4 @@
-# X Public Reader v0.3.0
+# X Public Reader v0.4.0
 
 **Free public X reader · Obsidian-ready knowledge capture · fewer model tokens**
 
@@ -10,11 +10,11 @@ A free, source-available Codex/agent skill for reading public X posts and articl
 
 | Mode / 模式 | New accounts / 需注册 | What you get / 用途 |
 |---|---:|---|
-| Core / 基础免费读取 | **0** | Local cache, X public oEmbed, keyless FxTwitter, Muse and Keenable / 本地缓存、公开嵌入、免密钥精准补缺、长文与线程、搜索 |
+| Core / 基础免费读取 | **0** | Local cache, X public oEmbed, keyless FxTwitter, Muse and Keenable / 本地缓存、公开嵌入、免密钥精准补缺、长文与线程 |
 | Optional free fallback / 完整可选免费补缺 | **2** | [Exa](https://exa.ai/) — evidence search / 检索线索；[AgentLens](https://agentlensapi.io/) — public post and media retrieval / 帖子及媒体补缺 |
 | Obsidian local Markdown / 本地知识库 | **0** | Save notes into your own vault / 保存到自己的知识库 |
 
-Keenable public search and fetch are keyless, with a shared per-IP free limit; no third account is needed. No account endpoint is called. Keenable records search and fetch content by default; use only public queries and URLs.
+Keenable exact-post fetch is keyless, with a shared per-IP free limit; no third account is needed. No account endpoint is called. Keenable records fetch content by default; use only public URLs.
 
 The two accounts are optional, not required to install or read a public post. Each supplies its own free-tier API key; current free allowances must be checked before use. If one runs out or is unavailable, skip it. Agent Reach is an optional local tool, not an extra required account. An existing authorized X/browser session is an optional manual fallback; this project does not require a new X account. AI-agent usage and any model subscription are separate from the free retrieval workflow.
 
@@ -32,13 +32,15 @@ Example / 示例：
 Obsidian is a complementary Markdown destination, not a required plugin: the host agent writes notes when you authorize it. This project does not automatically synchronize or modify your vault.
 
 
+**Scope / 职责：** precise supplied-post reading and Obsidian capture only. Hot-post discovery, account monitoring, keyword feeds and cross-platform aggregation belong to a separate workbench.
+
 ## Features / 特点
 - Canonical target URL, deduplication and 7-day verified cache.
 - Exact-source checks and explicit partial/unknown status for incomplete text or media.
 - Compact evidence instead of a raw webpage, ads, feed or unrelated comments.
-- FxTwitter fallback: validates the exact post ID and author; reports original media links without assuming completeness.
+- FxTwitter fallback: validates the exact post ID and author; reports original media links and article text blocks without assuming completeness.
 - Muse-tan: bundled MIT-derived reader for on-demand X Articles and threads, with a fixed request cap, no browser/account, no automatic retry after access denial. Photo links only; partial replies and unsupported videos/GIFs are explicit.
-- Keenable: free keyless keyword discovery and exact-post fallback; compact primary post evidence, not raw page or recommendations. Rate limits and incomplete media are respected.
+- Keenable: free keyless exact-post fallback; compact primary post evidence, not raw page or recommendations. Rate limits and incomplete media are respected.
 - Optional AgentLens and Exa use your own verified free-plan keys; no automatic billing.
 
 ## Token savings / 节省 Token
@@ -65,7 +67,6 @@ python scripts/xread.py probe "https://x.com/example/status/1234567890123456789"
 python scripts/xread.py fxtwitter "https://x.com/example/status/1234567890123456789"
 python scripts/xread.py muse "https://x.com/example/status/1234567890123456789" --mode thread
 python scripts/xread.py keenable "https://x.com/example/status/1234567890123456789"
-python scripts/xread.py keenable-search "public AI agent news"
 python scripts/xread.py --version
 ```
 Synthetic example URL. Optional `agentlens` and `exa` commands require your own account key and `--free-plan-confirmed`. The flag is an assertion, not an account balance check. Verify your free allowance before use.

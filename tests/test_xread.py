@@ -86,17 +86,12 @@ class TestReader(unittest.TestCase):
         with patch.object(xread,"request_json",return_value={"ok":False,"code":"HTTP_429","stop":True}) as req:
             self.assertEqual(xread.keenable_fetch(T,None)["code"],"HTTP_429")
             req.assert_called_once()
-    def test_keenable_search_exact_candidates(self):
-        with patch.object(xread,"request_json",return_value={"results":[{"url":T["url"],"snippet":"x"*800},{"url":"https://example.org/other"},{"url":T["url"]} ]}) as req:
-            v=xread.keenable_search("public topic",None);self.assertTrue(v["ok"]);self.assertFalse(v["complete"])
-            self.assertEqual(len(v["candidates"]),1);self.assertEqual(len(v["candidates"][0]["snippet"]),500)
-            self.assertEqual(req.call_args.args[0],xread.KEENABLE_SEARCH)
-            self.assertEqual(req.call_args.args[1]["query"],"site:x.com public topic")
-    def test_keenable_search_title_author_mismatch(self):
-        with patch.object(xread,"request_json",return_value={"results":[{"url":T["url"],"title":"Different (@different) on X"}]}):
-            self.assertEqual(xread.keenable_search("public topic",None)["candidates"],[])
-    def test_keenable_credential_query(self):
-        with patch.object(xread,"request_json") as req:
-            self.assertEqual(xread.keenable_search("api_key=secret",None)["code"],"CREDENTIAL_QUERY_REJECTED")
-            req.assert_not_called()
+    def test_article_blocks(self):
+        v=self.fx_response();v["tweet"]["article"]={"title":"Article","content":{"blocks":[{"type":"header-one","text":"Section"},{"type":"unstyled","text":"Full paragraph"},{"type":"atomic","text":""}]}}
+        with patch.object(xread,"request_json",return_value=v):
+            r=xread.fxtwitter(T,None);self.assertEqual(r["article_text"],"Section\n\nFull paragraph");self.assertEqual(r["article_title"],"Article");self.assertFalse(r["complete"])
+    def test_discovery_not_in_reader_cli(self):
+        import subprocess
+        r=subprocess.run([sys.executable,str(pathlib.Path(xread.__file__)),"--help"],capture_output=True,text=True,check=True)
+        self.assertNotIn("keenable-search",r.stdout)
 if __name__=="__main__":unittest.main()
